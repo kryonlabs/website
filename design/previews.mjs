@@ -1,6 +1,8 @@
 // Render the site's typography, dragon and inline SVG at social-card size.
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
+import { createRequire } from "node:module";
+const sdk = new URL("../../../ziran/ziran/", import.meta.url);
+const { chromium } = createRequire(new URL("package.json", sdk))("playwright-core");
 
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM || "/usr/bin/chromium"

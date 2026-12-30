@@ -1,7 +1,7 @@
-// Check the site before a deploy. Run from the Ziran root after rebuilding the
+// Check the site before a deploy. Run from the website root after rebuilding the
 // live apps and running live.mjs:
 //
-//   node site-kryon/design/check.mjs
+//   node design/check.mjs
 //
 // Each live image must be in the ZX01 format the current SDK reads, and each
 // live page must carry the integrity and version of its own build. Headless
@@ -14,8 +14,10 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
-import { isCurrentZxImage } from "../../src/zx/format.ts";
+import { createRequire } from "node:module";
+const sdk = new URL("../../../ziran/ziran/", import.meta.url);
+const { chromium } = createRequire(new URL("package.json", sdk))("playwright-core");
+const { isCurrentZxImage } = await import(new URL("src/zx/format.ts", sdk));
 
 const site = fileURLToPath(new URL("../", import.meta.url));
 const apps = ["explorer", "kanban", "workbook", "clock", "terminal"];
@@ -49,7 +51,7 @@ for (const app of apps) {
     !html.includes(`index.js?v=${version}`)
   ) {
     problems.push(
-      "index.html does not match this build. Run node site-kryon/design/live.mjs."
+      "index.html does not match this build. Run node design/live.mjs."
     );
   }
   report(`live/${app} build`, problems);
