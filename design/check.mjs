@@ -9,6 +9,7 @@
 // request refused. A page fails on an uncaught error, a console error, a
 // failed request or horizontal overflow, and a live app also fails if its
 // view never replaces the loading status.
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
@@ -17,7 +18,7 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 const sdk = new URL("../../../ziran/ziran/", import.meta.url);
 const { chromium } = createRequire(new URL("package.json", sdk))("playwright-core");
-const { isCurrentZxImage } = await import(new URL("src/zx/format.ts", sdk));
+const compiler = fileURLToPath(new URL("build/ziran-compile", sdk));
 
 const site = fileURLToPath(new URL("../", import.meta.url));
 const apps = ["explorer", "kanban", "workbook", "clock", "terminal"];
@@ -35,16 +36,21 @@ function report(name, problems) {
 // The same values live.mjs writes into each page.
 for (const app of apps) {
   const directory = join(site, "live", app);
-  const image = readFileSync(join(directory, "index-web.zx"));
+  const imagePath = join(directory, "index-web.zx");
+  const image = readFileSync(imagePath);
   const code = readFileSync(join(directory, "index.js"));
   const html = readFileSync(join(directory, "index.html"), "utf8");
   const integrity = "sha256-" + createHash("sha256").update(image).digest("base64");
   const version = createHash("sha256").update(code).digest("hex").slice(0, 16);
   const problems = [];
-  if (!isCurrentZxImage(image)) {
-    problems.push(
-      "index-web.zx is not in the current ZX01 format. Rebuild it (README.md)."
-    );
+  // Decode every instruction. A valid ZX01 header can still hide obsolete intrinsics.
+  const inspection = spawnSync(compiler, ["inspect", imagePath, "--graph"], {
+    encoding: "utf8",
+    stdio: ["ignore", "ignore", "pipe"],
+  });
+  if (inspection.error) throw inspection.error;
+  if (inspection.status !== 0) {
+    problems.push(`index-web.zx inspection failed. ${inspection.stderr.trim() || inspection.signal}`);
   }
   if (
     !html.includes(`integrity="${integrity}"`) ||
